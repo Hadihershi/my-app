@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useCart } from './CartContext';
 import Navbar from './Navbar';
+import api from '../services/api';
 
 const Cart = () => {
     const { cartItems, removeFromCart, updateQuantity, getTotalPrice, clearCart } = useCart();
@@ -20,21 +21,38 @@ const Cart = () => {
         }));
     };
 
-    const handlePlaceOrder = () => {
+    const handlePlaceOrder = async () => {
         if (!customerInfo.name || !customerInfo.email || !customerInfo.phone || !customerInfo.address) {
             alert('Please fill in all customer information fields.');
             return;
         }
 
-        // Here you would typically send the order to a backend
-        console.log('Order placed:', {
-            items: cartItems,
-            customer: customerInfo,
-            total: getTotalPrice()
-        });
+        try {
+            // Calculate totals
+            const subtotal = getTotalPrice();
+            const tax = subtotal * 0.08;
+            const delivery_fee = 2.99;
+            const total = subtotal + tax + delivery_fee;
 
-        setOrderPlaced(true);
-        clearCart();
+            // Send order to database via API
+            const response = await api.orders.create({
+                customer: customerInfo,
+                items: cartItems,
+                subtotal: subtotal,
+                tax: tax,
+                delivery_fee: delivery_fee,
+                total_amount: total
+            });
+
+            console.log('✅ Order saved to database:', response);
+            alert(`🎉 Order #${response.data.order_id} placed successfully!\n\nTotal: $${total.toFixed(2)}`);
+            
+            setOrderPlaced(true);
+            clearCart();
+        } catch (error) {
+            console.error('❌ Failed to place order:', error);
+            alert('Failed to place order. Please make sure the backend server is running and try again.');
+        }
     };
 
     if (orderPlaced) {
